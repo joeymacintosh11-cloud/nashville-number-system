@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #07080b;
+  --color-ink-900: #0b0c10;
+  --color-ink-850: #0f1116;
+  --color-ink-800: #13161d;
+  --color-ink-750: #181b23;
+  --color-ink-700: #1e222c;
+  --color-ink-600: #282d39;
+  --color-ink-500: #363c4b;
+  --color-ink-400: #5a6174;
+  --color-ink-300: #8b92a6;
+  --color-ink-200: #b9bfcd;
+  --color-ink-100: #e7e9f0;
+  --color-ink-50: #f5f6fa;
+
+  --color-volt-600: #3a6fe8;
+  --color-volt-500: #4d8bff;
+  --color-volt-400: #6fa3ff;
+  --color-volt-300: #a2c3ff;
+
+  --color-iris-600: #7246e0;
+  --color-iris-500: #8b5cf6;
+  --color-iris-400: #a68bfa;
+  --color-iris-300: #c8b6fd;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-image: radial-gradient(1200px 500px at 50% -200px, rgba(77, 139, 255, 0.07), transparent 70%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+::selection {
+  background: rgba(77, 139, 255, 0.35);
+}
+
+.num {
+  font-family: var(--font-display);
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-600) transparent;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-pop {
+  animation: pop-in 160ms ease-out both;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.animate-toast {
+  animation: toast-in 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
