@@ -59,6 +59,7 @@ Then open **http://localhost:5173**.
   - You can type a progression as text, e.g. `1 6- 4 5`, `2-7 5⁷ 1Δ7` or `1- b6 b3 b7`.
   - Bare degrees infer their diatonic quality. Explicit suffixes must match the scale's chord; invalid input leaves the existing progression intact.
 - **Starting points:** 10 presets across hip-hop, R&B, lo-fi, trap, drill and boom bap. A preset keeps your tonic and switches to the scale it needs.
+- **MIDI export:** download the current progression as a `.mid` file for FL Studio's piano roll. See [MIDI export](#midi-export).
 - **Audio preview:** a simple Web Audio synth plays the chord or progression.
 - **Keyboard shortcuts:** `1`–`7` select a chord · `Enter`/`A` add it · `Space` play · `I` next inversion · `Backspace` remove the last chord.
 - Settings and the current progression are saved in the browser's localStorage.
@@ -77,6 +78,43 @@ For harmonic and melodic minor, the relative major shares the natural-minor key 
 
 **Copied progressions** use `|` bar lines between chords, e.g. `1 | 6- | 4 | 5`. Dashes are avoided because they would collide with the minor `-` mark.
 
+## MIDI export
+
+The **MIDI export** section sits in the Progression panel. It exports exactly the progression shown, in the current key: chord order, qualities, 7ths and 9ths, add9 and sus chords, and each chord's selected inversion. Change the key and export again to get the transposed progression.
+
+1. Build a progression (cards, presets or typed numbers).
+2. Adjust the settings below if needed.
+3. Click **Export MIDI**. The browser downloads a file such as `F_harmonic_minor_120bpm.mid`. No account or server is involved.
+
+| Setting | Default | Options |
+| --- | --- | --- |
+| BPM | 120 | 20–300 (stored as the file's tempo) |
+| Time | 4/4 | 4/4, 3/4, 6/8 |
+| Bars / chord | 1 | ½, 1, 2 or 4 bars; every chord gets the same length |
+| Velocity | 90 | 1–127 |
+| Octave | 5 | 2–7. The octave of each chord's bass note, shared with the header's Octave setting |
+
+Under the settings, the panel shows the file name, chord count, total bars and play length. With an empty progression the button is disabled and the panel explains why.
+
+**What's in the file:**
+- A Standard MIDI File, format 0, with one track on MIDI channel 1 at 480 ticks per quarter note.
+- Tempo, time signature and key signature are written at the start.
+- Each chord's notes start together, and every note ends exactly when the next chord starts, so there are no overlaps or hanging notes.
+- Pitches are close-position voicings from the theory engine, bass note first. They are the same notes the piano diagram and audio preview use.
+
+**Pitch numbers and octave labels:** the file stores MIDI note numbers, which don't depend on how a note is spelled or how a DAW labels octaves.
+- MIDI 60 is middle C in every DAW. FL Studio labels it **C5**; some other DAWs call it C4 or C3.
+- The app uses FL's labels, so octave 5 puts the bass note in FL's C5 octave.
+- A theoretically spelled note such as B♯ is exported at its sounding pitch (C).
+
+### Importing into FL Studio (macOS)
+
+1. Drag the downloaded `.mid` file from Finder onto a channel in the Channel Rack, or onto the Piano roll.
+2. Alternatively, in the Piano roll menu, choose *File → Import MIDI file…* and select the file.
+3. If FL asks, choose whether to apply the file's tempo. The notes are placed in bars either way.
+
+**Confirmed in FL Studio:** an exported file has been manually imported into FL Studio on macOS and the import works correctly. The steps above are FL's standard MIDI import.
+
 ## Project structure
 
 ```
@@ -88,15 +126,20 @@ src/
     notation.ts      Accidental display (♭ ♯ 𝄪 𝄫), FL sharps-only names
     theory.test.ts   Original theory examples
     audit.test.ts    Minor-key regressions and exhaustive transposition/parser checks
-  components/        React UI (KeyBar, ChordCards, ChordDetail, Piano, ProgressionBuilder, TheoryPanel, ui)
-  lib/               Clipboard/toast, localStorage state, Web Audio preview, note formatting
+  midi/
+    export.ts        Standard MIDI File writer, scheduling, settings and file naming
+    export.test.ts   Parses generated files with an independent parser (midi-file)
+  components/        React UI (KeyBar, ChordCards, ChordDetail, Piano, ProgressionBuilder, MidiExport, TheoryPanel, ui)
+  lib/               Clipboard/toast, localStorage state, Web Audio preview, note formatting, file download
 ```
 
 The theory engine uses [Tonal](https://github.com/tonaljs/tonal) for note spelling and interval math. Chord qualities, the Nashville and Roman naming, and the minor-key conventions are this project's own code.
 
 ## Tests
 
-`npm test` runs 161 tests, including hand-written expected values and exhaustive checks across all offered keys, modes, extensions and inversions:
+`npm test` runs all 193 tests (Vitest). They include hand-written expected values and exhaustive checks across all offered keys, modes, extensions and inversions.
+
+Run `npx vitest run src/midi` for just the MIDI tests, or `npm run test:watch` while developing. The tests cover:
 
 - scale notes for all 12 major and all 12 natural minor keys, plus the enharmonic alternates
 - harmonic and melodic minor
@@ -112,6 +155,14 @@ The theory engine uses [Tonal](https://github.com/tonaljs/tonal) for note spelli
 - explicit F/C natural minor and A♭/E♭ relative-major regressions, including FL labels and copied notes
 - every chord's Nashville text round-trips through the parser with its extension and inversion intact
 - server-rendered theory tables and fourth-inversion labels
+- **MIDI export:** each generated file is parsed back with the independent [`midi-file`](https://github.com/carter-thaxton/midi-file) parser, and the tests check:
+  - the file structure and the tempo, time signature and key signature data
+  - that note-ons and note-offs pair up, with no hanging notes
+  - bar lengths for ½, 1, 2 and 4 bars in 4/4, 3/4 and 6/8
+  - hand-computed pitches for F harmonic minor (Fm → B♭m → D♭ → C), inversions, and 7th, 9th and add9 chords
+  - octave settings, key transposition, and enharmonic independence
+  - empty progressions, file naming, clamping of out-of-range settings, and the 0–127 pitch limits
+  - the export panel's empty state
 
 ## Known limitations
 
@@ -121,11 +172,16 @@ The theory engine uses [Tonal](https://github.com/tonaljs/tonal) for note spelli
 - **Typed numbers:** bare degrees infer their diatonic quality (`2` in C major gives `2-`). Explicit qualities must match: `2-7` is accepted, while `2+` and `5Δ7` are rejected in C major. Chromatic or borrowed qualities cannot be entered yet.
 - **Melodic minor** is the ascending form only.
 - **Audio preview** is a basic built-in synth. It is there to check voicings, not for sound quality.
-- **No FL Studio integration:** no MIDI export or drag-and-drop yet.
+- **MIDI export:**
+  - **Tested in FL Studio on macOS only:** the import was confirmed by hand there. Other DAWs and operating systems haven't been tried, though the file is a standard MIDI file.
+  - **Fixed voicing and timing:** every chord has the same length, and notes use close-position voicings with one fixed velocity. Rhythms, per-chord lengths, strums and voice leading aren't supported.
+  - **Single track:** there's no separate bass-note track, and no drag-and-drop straight into FL Studio.
 
 ## Possible next steps
 
-- MIDI file export or drag-to-piano-roll for chords and progressions
+- Drag-to-piano-roll for chords and progressions
+- Per-chord lengths (the PDF's split bars), rhythm patterns and an optional separate bass-note track in the MIDI export
+- Voice-leading-aware voicings for smoother MIDI progressions
 - Borrowed chords, secondary dominants and free-form chord entry in progressions
 - Bar and beat layout (split bars, pushes) as on the PDF's chart pages
 - More modes (Dorian, Phrygian, Mixolydian)

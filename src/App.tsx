@@ -290,6 +290,7 @@ export default function App() {
           }}
           onReplace={(items) => setProgression(items)}
           onLoadPreset={loadPreset}
+          onBaseOctave={setBaseOctave}
         />
       </div>
 

@@ -20,6 +20,7 @@ import type { NoteDisplayOptions } from '../lib/format'
 import { playSequence } from '../lib/audio'
 import { toast } from '../lib/clipboard'
 import { Button, CopyButton, NashvilleNumber, Panel, cx } from './ui'
+import { MidiExport } from './MidiExport'
 
 const GENRE_STYLE: Record<Preset['genre'], string> = {
   'Hip-hop': 'text-volt-300',
@@ -55,6 +56,7 @@ export function ProgressionBuilder({
   onClear,
   onReplace,
   onLoadPreset,
+  onBaseOctave,
 }: {
   items: ProgressionItem[]
   chords: ChordInfo[]
@@ -68,6 +70,7 @@ export function ProgressionBuilder({
   onClear: () => void
   onReplace: (items: ProgressionItem[]) => void
   onLoadPreset: (p: Preset) => void
+  onBaseOctave: (octave: number) => void
 }) {
   const [typed, setTyped] = useState('')
   const [errors, setErrors] = useState<string[]>([])
@@ -183,6 +186,8 @@ export function ProgressionBuilder({
             </div>
           </div>
         </div>
+
+        <MidiExport chords={chords} keyState={keyState} baseOctave={display.baseOctave} onBaseOctave={onBaseOctave} />
 
         {/* Type numbers */}
         <form
