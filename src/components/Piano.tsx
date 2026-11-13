@@ -35,6 +35,7 @@ export function Piano({ voiced, labels }: { voiced: VoicedNote[]; labels: string
         return (
           <g key={m}>
             <rect
+              data-midi={on ? m : undefined}
               x={i * W + 0.5}
               y={0.5}
               width={W - 1}
@@ -59,7 +60,7 @@ export function Piano({ voiced, labels }: { voiced: VoicedNote[]; labels: string
         const on = labelFor.has(midi)
         return (
           <g key={midi}>
-            <rect x={x} y={0} width={14} height={H * 0.6} rx={2} className={cx(on ? fill(midi) : 'fill-ink-900', 'stroke-ink-950')} />
+            <rect data-midi={on ? midi : undefined} x={x} y={0} width={14} height={H * 0.6} rx={2} className={cx(on ? fill(midi) : 'fill-ink-900', 'stroke-ink-950')} />
             {on && (
               <text x={x + 7} y={H * 0.6 - 6} textAnchor="middle" className="fill-white text-[7px] font-bold">
                 {labelFor.get(midi)}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, Minus, Plus } from 'lucide-react'
-import { type ChordInfo, type Key, MODES, prettyNote } from '../theory'
+import { type ChordInfo, type Key, MODES, type VoicedNote, prettyNote } from '../theory'
 import {
   BARS_PER_CHORD_OPTIONS,
   BPM_RANGE,
@@ -92,11 +92,16 @@ export function MidiExport({
   keyState,
   baseOctave,
   onBaseOctave,
+  voicings,
+  voiceLeading = false,
 }: {
   chords: ChordInfo[]
   keyState: Key
   baseOctave: number
   onBaseOctave: (o: number) => void
+  /** Resolved voicings to export (same data as the piano and audio preview). Defaults to the original voicings. */
+  voicings?: VoicedNote[][]
+  voiceLeading?: boolean
 }) {
   const [stored, setStored] = usePersistentState<StoredSettings>('midiExport', DEFAULT_MIDI_SETTINGS, isStored)
   const settings = normalizeSettings({ ...stored, baseOctave })
@@ -111,7 +116,7 @@ export function MidiExport({
 
   const exportMidi = () => {
     if (empty) return
-    const bytes = encodeProgressionMidi(chords, keyState, settings, `${keyName} progression`)
+    const bytes = encodeProgressionMidi(chords, keyState, settings, `${keyName} progression`, voicings)
     downloadBytes(bytes, fileName)
     toast(`Exported ${fileName}`)
   }
@@ -179,6 +184,7 @@ export function MidiExport({
           <>
             <span className="num text-ink-300">{fileName}</span> · {chords.length} chord{chords.length === 1 ? '' : 's'} ·{' '}
             {totalBars} bar{totalBars === 1 ? '' : 's'} · {formatDuration(seconds)} · one track, channel 1
+            {voiceLeading && <span className="text-iris-300"> · voice-led</span>}
           </>
         )}
       </p>

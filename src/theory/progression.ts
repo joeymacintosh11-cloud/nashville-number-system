@@ -1,4 +1,4 @@
-import { type ChordExtension, type ChordInfo, type MinorNumbering, buildChord, degreeOf, numberingReference, voice } from './chords'
+import { type ChordExtension, type ChordInfo, type MinorNumbering, type VoicedNote, buildChord, degreeOf, numberingReference, voice } from './chords'
 import { type Key, type Mode, MODES, keyLabel, scaleNotes } from './keys'
 import { asciiAccidentals, sharpName } from './notation'
 
@@ -50,6 +50,11 @@ export interface ExportOptions {
   showOctaves?: boolean
   /** Octave of the bass note when octaves are shown. */
   baseOctave?: number
+  /**
+   * Resolved voicings, one per chord (see `resolveVoicings`). When given, the notes are listed from them
+   * and a "Voicing: voice leading" header is added; when omitted the original v1.1 voicings are used.
+   */
+  voicings?: VoicedNote[][]
 }
 
 /**
@@ -74,12 +79,15 @@ export function numberingLabel(key: Key, numbering: MinorNumbering = 'tonic'): s
  * Notes are listed bass first, so inversions and extensions are preserved.
  */
 export function formatProgressionExport(chords: ChordInfo[], format: ExportFormat, opts: ExportOptions): string {
-  const { key, numbering = 'tonic', showOctaves = false, baseOctave = 5 } = opts
+  const { key, numbering = 'tonic', showOctaves = false, baseOctave = 5, voicings } = opts
+  if (voicings && voicings.length !== chords.length) throw new Error('Voicings do not match the progression')
   const header = [`Key: ${keyLabel(key)}`, `Numbering: ${numberingLabel(key, numbering)}`]
-  const lines = chords.map((c) => {
+  if (voicings) header.push('Voicing: voice leading')
+  const lines = chords.map((c, i) => {
+    const voiced = voicings?.[i]
     const notes = showOctaves
-      ? voice(c.notes, baseOctave).map((v) => (format === 'fl' ? `${v.sharpName}${v.sharpOctave}` : `${v.note}${v.octave}`))
-      : c.notes.map((n) => (format === 'fl' ? sharpName(n) : n))
+      ? (voiced ?? voice(c.notes, baseOctave)).map((v) => (format === 'fl' ? `${v.sharpName}${v.sharpOctave}` : `${v.note}${v.octave}`))
+      : (voiced?.map((v) => v.note) ?? c.notes).map((n) => (format === 'fl' ? sharpName(n) : n))
     return [c.symbol, asciiAccidentals(c.nashville.text), notes.join(' ')].join(SEPARATOR)
   })
   return lines.length > 0 ? [...header, '', ...lines].join('\n') : header.join('\n')

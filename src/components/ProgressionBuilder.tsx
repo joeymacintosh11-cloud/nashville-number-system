@@ -5,6 +5,7 @@ import {
   type Key,
   type MinorNumbering,
   type ProgressionItem,
+  type VoicedNote,
   MODES,
   PRESETS,
   type Preset,
@@ -14,12 +15,13 @@ import {
   formatRoman,
   parseNashville,
   prettyNote,
-  voice,
+  voicingsToMidi,
 } from '../theory'
 import type { NoteDisplayOptions } from '../lib/format'
 import { playSequence } from '../lib/audio'
 import { toast } from '../lib/clipboard'
 import { Button, CopyButton, NashvilleNumber, Panel, cx } from './ui'
+import { VoiceLeadingToggle } from './VoiceLeadingToggle'
 import { MidiExport } from './MidiExport'
 
 const GENRE_STYLE: Record<Preset['genre'], string> = {
@@ -57,6 +59,9 @@ export function ProgressionBuilder({
   onReplace,
   onLoadPreset,
   onBaseOctave,
+  voicings,
+  voiceLeading,
+  onVoiceLeading,
 }: {
   items: ProgressionItem[]
   chords: ChordInfo[]
@@ -71,6 +76,10 @@ export function ProgressionBuilder({
   onReplace: (items: ProgressionItem[]) => void
   onLoadPreset: (p: Preset) => void
   onBaseOctave: (octave: number) => void
+  /** Resolved voicings for `chords`: the single source for playback, MIDI export and copy. */
+  voicings: VoicedNote[][]
+  voiceLeading: boolean
+  onVoiceLeading: (on: boolean) => void
 }) {
   const [typed, setTyped] = useState('')
   const [errors, setErrors] = useState<string[]>([])
@@ -83,7 +92,7 @@ export function ProgressionBuilder({
   const play = () => {
     if (chords.length === 0) return
     const spc = 1.1
-    playSequence(chords.map((c) => voice(c.notes, display.baseOctave).map((v) => v.midi)), spc)
+    playSequence(voicingsToMidi(voicings), spc)
     chords.forEach((_, i) => setTimeout(() => setPlaying(i), i * spc * 1000))
     setTimeout(() => setPlaying(null), chords.length * spc * 1000)
   }
@@ -162,6 +171,9 @@ export function ProgressionBuilder({
           </ol>
         )}
 
+        {/* Voice leading */}
+        <VoiceLeadingToggle chords={chords} voicings={voicings} baseOctave={display.baseOctave} on={voiceLeading} onChange={onVoiceLeading} />
+
         {/* Outputs */}
         <div className="flex flex-col gap-1.5">
           <OutputRow label="Nashville" text={nashville} copyLabel="Nashville numbers" />
@@ -173,13 +185,13 @@ export function ProgressionBuilder({
               <span className="text-[10px] font-semibold tracking-wider text-ink-500 uppercase">Copy with notes</span>
               <CopyButton
                 variant="solid"
-                text={formatProgressionExport(chords, 'theory', { ...display, key: keyState, numbering })}
+                text={formatProgressionExport(chords, 'theory', { ...display, key: keyState, numbering, voicings: voiceLeading ? voicings : undefined })}
                 label="Theory"
                 toastLabel="Progression (theory spelling)"
               />
               <CopyButton
                 variant="solid"
-                text={formatProgressionExport(chords, 'fl', { ...display, key: keyState, numbering })}
+                text={formatProgressionExport(chords, 'fl', { ...display, key: keyState, numbering, voicings: voiceLeading ? voicings : undefined })}
                 label="FL Studio"
                 toastLabel="Progression (FL Studio sharps)"
               />
@@ -187,7 +199,14 @@ export function ProgressionBuilder({
           </div>
         </div>
 
-        <MidiExport chords={chords} keyState={keyState} baseOctave={display.baseOctave} onBaseOctave={onBaseOctave} />
+        <MidiExport
+          chords={chords}
+          keyState={keyState}
+          baseOctave={display.baseOctave}
+          onBaseOctave={onBaseOctave}
+          voicings={voicings}
+          voiceLeading={voiceLeading}
+        />
 
         {/* Type numbers */}
         <form

@@ -1,10 +1,10 @@
-import { type ChordInfo, type Key, MODES, keySignature, voice } from '../theory'
+import { type ChordInfo, type Key, MODES, type VoicedNote, keySignature, resolveVoicings } from '../theory'
 
 /**
  * Standard MIDI File (format 0) export for chord progressions.
  *
- * Pitches come from the theory engine's `voice()` — the same voicing used by the audio preview
- * and the octave display — so inversions, extensions and the octave setting are preserved and
+ * Pitches come from the theory engine's `resolveVoicings()` — the same resolved voicings the audio
+ * preview and piano diagram use — so inversions, extensions and the octave setting are preserved and
  * the file never depends on enharmonic spelling (B# and C are both MIDI 72 in octave 6, etc.).
  *
  * MIDI note numbers are absolute: 60 is middle C in every DAW. Only the octave *label* differs
@@ -97,13 +97,19 @@ export interface ScheduledChord {
   durationTicks: number
 }
 
-/** Place each chord of the progression on the timeline, one after another with equal lengths. */
-export function scheduleProgression(chords: ChordInfo[], settings: MidiExportSettings): ScheduledChord[] {
+/**
+ * Place each chord of the progression on the timeline, one after another with equal lengths.
+ * `voicings` are the resolved pitches to write (one list per chord); when omitted the original v1.1
+ * voicings are used. Pass the same `resolveVoicings` result the piano and audio preview use.
+ */
+export function scheduleProgression(chords: ChordInfo[], settings: MidiExportSettings, voicings?: VoicedNote[][]): ScheduledChord[] {
   const s = normalizeSettings(settings)
+  const resolved = voicings ?? resolveVoicings(chords, s.baseOctave, 'original')
+  if (resolved.length !== chords.length) throw new Error('Voicings do not match the progression')
   const length = ticksPerChord(s)
   return chords.map((c, i) => ({
     symbol: c.symbol,
-    notes: fitToMidiRange(voice(c.notes, s.baseOctave).map((v) => v.midi)),
+    notes: fitToMidiRange(resolved[i].map((v) => v.midi)),
     startTick: i * length,
     durationTicks: length,
   }))
@@ -153,9 +159,15 @@ const CHANNEL = 0 // MIDI channel 1
  * track name, tempo, time signature and key signature meta events, then each chord's
  * note-ons at its start tick and note-offs (0x80) exactly at its end tick.
  */
-export function encodeProgressionMidi(chords: ChordInfo[], key: Key, settings: MidiExportSettings, trackName?: string): Uint8Array {
+export function encodeProgressionMidi(
+  chords: ChordInfo[],
+  key: Key,
+  settings: MidiExportSettings,
+  trackName?: string,
+  voicings?: VoicedNote[][],
+): Uint8Array {
   const s = normalizeSettings(settings)
-  const scheduled = scheduleProgression(chords, s)
+  const scheduled = scheduleProgression(chords, s, voicings)
 
   const events: TimedEvent[] = []
   for (const chord of scheduled) {

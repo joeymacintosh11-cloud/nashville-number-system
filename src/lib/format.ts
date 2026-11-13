@@ -12,9 +12,12 @@ export function voicedLabel(v: VoicedNote, o: NoteDisplayOptions): string {
   return `${prettyNote(v.note)}${o.showOctaves ? v.octave : ''}`
 }
 
-/** Plain-text note list for the clipboard, bass first: "Bb4 D5 F5" or "A#4 D5 F5". */
+/** Plain-text note list for resolved voicings, bass first: "Bb4 D5 F5" or "A#4 D5 F5". */
+export function voicedText(voiced: VoicedNote[], o: NoteDisplayOptions): string {
+  return voiced.map((v) => asciiAccidentals(voicedLabel(v, o))).join(' ')
+}
+
+/** Plain-text note list for a chord in its original (v1.1) voicing. */
 export function notesText(chord: ChordInfo, o: NoteDisplayOptions): string {
-  return voice(chord.notes, o.baseOctave)
-    .map((v) => asciiAccidentals(voicedLabel(v, o)))
-    .join(' ')
+  return voicedText(voice(chord.notes, o.baseOctave), o)
 }

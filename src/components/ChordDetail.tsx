@@ -1,15 +1,16 @@
-import { ListPlus, Play, Music2 } from 'lucide-react'
+import { ListPlus, Play, Music2, Waypoints } from 'lucide-react'
 import {
   type ChordExtension,
   type ChordInfo,
   type Key,
   type MinorNumbering,
+  type VoicedNote,
   EXTENSIONS,
   INVERSION_NAMES,
   inversionsOf,
   voice,
 } from '../theory'
-import { type NoteDisplayOptions, notesText, voicedLabel } from '../lib/format'
+import { type NoteDisplayOptions, notesText, voicedLabel, voicedText } from '../lib/format'
 import { playChord } from '../lib/audio'
 import { Piano } from './Piano'
 import { Button, CopyButton, Kbd, NashvilleNumber, Panel, Segmented, cx } from './ui'
@@ -26,6 +27,8 @@ export function ChordDetail({
   numbering,
   display,
   sourceLabel,
+  voiced: resolvedVoiced,
+  voiceLed = false,
   onExtension,
   onInversion,
   onAdd,
@@ -35,11 +38,15 @@ export function ChordDetail({
   numbering: MinorNumbering
   display: NoteDisplayOptions
   sourceLabel: string
+  /** Resolved voicing to display, play and copy. Defaults to the original (v1.1) voicing of `chord`. */
+  voiced?: VoicedNote[]
+  /** True when `voiced` was chosen by voice leading (a chord from the progression while the mode is ON). */
+  voiceLed?: boolean
   onExtension: (e: ChordExtension) => void
   onInversion: (i: number) => void
   onAdd: () => void
 }) {
-  const voiced = voice(chord.notes, display.baseOctave)
+  const voiced = resolvedVoiced ?? voice(chord.notes, display.baseOctave)
   const labels = voiced.map((v) => voicedLabel(v, { ...display, showOctaves: false }))
   const inversions = inversionsOf(keyState, chord.step, { extension: chord.extension, numbering })
   const toneByNote = new Map(chord.tones.map((t) => [t.note, t]))
@@ -47,14 +54,27 @@ export function ChordDetail({
 
   return (
     <Panel
-      title={<>Chord detail <span className="font-normal tracking-normal text-ink-500 normal-case">· {sourceLabel}</span></>}
+      title={
+        <>
+          Chord detail <span className="font-normal tracking-normal text-ink-500 normal-case">· {sourceLabel}</span>
+          {voiceLed && (
+            <span
+              data-testid="voice-led-badge"
+              className="ml-2 inline-flex items-center gap-1 rounded-md bg-iris-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-iris-300 normal-case ring-1 ring-iris-500/40"
+              title="Notes chosen by voice leading to move as little as possible from the previous chord"
+            >
+              <Waypoints size={10} /> Voice-led
+            </span>
+          )}
+        </>
+      }
       icon={<Music2 size={13} />}
       actions={
         <>
           <Button variant="solid" onClick={() => playChord(voiced.map((v) => v.midi))} title="Play chord (Space)">
             <Play size={14} /> Play
           </Button>
-          <CopyButton variant="solid" text={notesText(chord, display)} label="Notes" toastLabel={`${chord.symbol} notes`} />
+          <CopyButton variant="solid" text={voicedText(voiced, display)} label="Notes" toastLabel={`${chord.symbol} notes`} />
           <Button variant="accent" onClick={onAdd} title="Add to progression (Enter)">
             <ListPlus size={14} /> Add
           </Button>
@@ -140,12 +160,14 @@ export function ChordDetail({
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-[11px] font-semibold tracking-[0.14em] text-ink-400 uppercase">Inversions</h3>
           <span className="hidden text-[11px] text-ink-500 sm:inline">
+            {voiceLed && chord.inversion === 0 ? 'Pick one to lock the bass · ' : ''}
             Bass note first{display.showOctaves ? ` · FL Studio octaves (C5 = middle C)` : ''}
           </span>
         </div>
         <div className="grid gap-1.5 sm:grid-cols-2">
           {inversions.map((inv) => {
-            const active = inv.inversion === chord.inversion
+            // A voice-led chord with no stated bass is voiced by the optimizer, so no fixed inversion applies.
+            const active = inv.inversion === chord.inversion && !(voiceLed && chord.inversion === 0)
             const v = voice(inv.notes, display.baseOctave)
             return (
               <div

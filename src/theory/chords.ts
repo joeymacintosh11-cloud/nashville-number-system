@@ -370,6 +370,20 @@ export interface VoicedNote {
   sharpOctave: number
 }
 
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+
+/** Describe a spelled note sounding at an absolute MIDI pitch (60 = middle C = C5 in FL Studio numbering). */
+export function voicedNote(note: string, midi: number): VoicedNote {
+  const alt = Note.get(note).alt ?? 0
+  return {
+    note,
+    midi,
+    octave: Math.floor((midi - alt) / 12),
+    sharpName: SHARP_NAMES[midi % 12],
+    sharpOctave: Math.floor(midi / 12),
+  }
+}
+
 /**
  * Close-position voicing, bass note placed in `baseOctave` (FL Studio numbering, C5 = middle C),
  * every following note stacked strictly above the previous one.
@@ -382,13 +396,6 @@ export function voice(notes: string[], baseOctave: number): VoicedNote[] {
     if (midi === null) throw new Error(`Bad note ${note}`)
     while (midi <= prev) midi += 12
     prev = midi
-    const alt = Note.get(note).alt ?? 0
-    return {
-      note,
-      midi,
-      octave: Math.floor((midi - alt) / 12),
-      sharpName: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][midi % 12],
-      sharpOctave: Math.floor(midi / 12),
-    }
+    return voicedNote(note, midi)
   })
 }

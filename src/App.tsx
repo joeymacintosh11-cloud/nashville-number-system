@@ -18,6 +18,7 @@ import {
   presetItems,
   prettyNote,
   realize,
+  resolveVoicings,
   voice,
 } from './theory'
 import { usePersistentState } from './lib/storage'
@@ -59,6 +60,7 @@ export default function App() {
   const [showOctaves, setShowOctaves] = usePersistentState<boolean>('octaves', false, (v): v is boolean => typeof v === 'boolean')
   const [baseOctave, setBaseOctave] = usePersistentState<number>('baseOctave', 5, oneOf([2, 3, 4, 5, 6, 7]))
   const [progression, setProgression] = usePersistentState<ProgressionItem[]>('progression', [], isProgression)
+  const [voiceLeading, setVoiceLeading] = usePersistentState<boolean>('voiceLeading', false, (v): v is boolean => typeof v === 'boolean')
 
   const [selection, setSelection] = useState<Selection>({ kind: 'card', step: 0 })
   const [cardVoicing, setCardVoicing] = useState<{ extension: ChordExtension; inversion: number }>({ extension: cardSize, inversion: 0 })
@@ -67,11 +69,18 @@ export default function App() {
 
   const cards = useMemo(() => diatonicChords(key, { extension: cardSize, numbering }), [key, cardSize, numbering])
   const progChords = useMemo(() => realize(progression, key, numbering), [progression, key, numbering])
+  // The one resolved set of pitches shared by the piano, audio preview, copy export and MIDI export.
+  const voicings = useMemo(
+    () => resolveVoicings(progChords, baseOctave, voiceLeading ? 'voiceLeading' : 'original'),
+    [progChords, baseOctave, voiceLeading],
+  )
 
   const selectedItem = selection.kind === 'prog' ? progression.find((i) => i.id === selection.id) : undefined
   const active = selectedItem ?? { step: selection.kind === 'card' ? selection.step : 0, ...cardVoicing }
   const activeChord = buildChord(key, active.step, { extension: active.extension, inversion: active.inversion, numbering })
   const selectedIndex = selectedItem ? progression.indexOf(selectedItem) : -1
+  // A chord from the progression is shown and played with its resolved voicing; a card chord has no neighbours to lead from.
+  const activeVoiced = (selectedIndex >= 0 ? voicings[selectedIndex] : undefined) ?? voice(activeChord.notes, baseOctave)
 
   const changeKey = useCallback((k: Key) => setKey(normalizeKey(k)), [setKey])
 
@@ -157,7 +166,7 @@ export default function App() {
         addActive()
       } else if (e.key === ' ' && !t.closest('button, [role="button"]')) {
         e.preventDefault()
-        playChord(voice(activeChord.notes, baseOctave).map((v) => v.midi))
+        playChord(activeVoiced.map((v) => v.midi))
       } else if (e.key === 'i' || e.key === 'I') {
         updateActive({ inversion: (activeChord.inversion + 1) % (activeChord.maxInversion + 1) })
       } else if (e.key === 'Backspace' || e.key === 'Delete') {
@@ -270,6 +279,8 @@ export default function App() {
           numbering={numbering}
           display={display}
           sourceLabel={sourceLabel}
+          voiced={activeVoiced}
+          voiceLed={voiceLeading && selectedIndex >= 0}
           onExtension={(extension) => updateActive({ extension })}
           onInversion={(inversion) => updateActive({ inversion })}
           onAdd={addActive}
@@ -291,6 +302,9 @@ export default function App() {
           onReplace={(items) => setProgression(items)}
           onLoadPreset={loadPreset}
           onBaseOctave={setBaseOctave}
+          voicings={voicings}
+          voiceLeading={voiceLeading}
+          onVoiceLeading={setVoiceLeading}
         />
       </div>
 
